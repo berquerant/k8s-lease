@@ -12,21 +12,13 @@ on:
 
 jobs:
   lint:
-    timeout-minutes: 10
     permissions:
-      contents: read
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: "false"
-      - name: Setup env
-        uses: $/.github/actions/setup-env
-      - name: Setup go
-        uses: berquerant/reusable-workflows/actions/setup-go@v0.10.1
-      - name: Lint
-        run: make lint
+      contents: read # checkout repository for Go lint and govulncheck
+    uses: berquerant/reusable-workflows/.github/workflows/go-ci.yml@v0.10.1
+    with:
+      lint-command: make lint
+      test-command: "" # unit and e2e tests require a kind cluster below
+      timeout-minutes: 10
 
   test-unit:
     timeout-minutes: 10
@@ -69,17 +61,6 @@ jobs:
           node_image: '${{ env.KIND_NODE_IMAGE }}'
       - name: Test
         run: make test-e2e
-
-  govulncheck:
-    timeout-minutes: 5
-    permissions:
-      contents: read
-    runs-on: ubuntu-latest
-    steps:
-      - uses: berquerant/govulncheck-action@v1.0.4
-        with:
-          go-version-file: go.mod
-          cache-dependency-path: go.sum
 
   actions-lock-verify:
     permissions:
