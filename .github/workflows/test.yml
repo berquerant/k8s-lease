@@ -14,7 +14,7 @@ jobs:
   lint:
     permissions:
       contents: read # checkout repository for Go lint and govulncheck
-    uses: berquerant/reusable-workflows/.github/workflows/go-ci.yml@v0.10.2
+    uses: berquerant/reusable-workflows/.github/workflows/go-ci.yml@v0.10.3
     with:
       lint-command: make lint
       test-command: "" # unit and e2e tests require a kind cluster below
@@ -33,7 +33,7 @@ jobs:
       - name: Setup env
         uses: $/.github/actions/setup-env
       - name: Setup go
-        uses: berquerant/reusable-workflows/actions/setup-go@v0.10.2
+        uses: berquerant/reusable-workflows/actions/setup-go@v0.10.3
       - name: Create kind cluster
         uses: $/.github/actions/setup-cluster
         with:
@@ -54,7 +54,7 @@ jobs:
       - name: Setup env
         uses: $/.github/actions/setup-env
       - name: Setup go
-        uses: berquerant/reusable-workflows/actions/setup-go@v0.10.2
+        uses: berquerant/reusable-workflows/actions/setup-go@v0.10.3
       - name: Create kind cluster
         uses: $/.github/actions/setup-cluster
         with:
@@ -65,4 +65,4 @@ jobs:
   actions-lock-verify:
     permissions:
       contents: read
-    uses: berquerant/reusable-workflows/.github/workflows/actions-lock-verify.yml@v0.10.2
+    uses: berquerant/reusable-workflows/.github/workflows/actions-lock-verify.yml@v0.10.3
