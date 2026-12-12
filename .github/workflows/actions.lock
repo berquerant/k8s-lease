@@ -5,11 +5,11 @@ version: 'v0.0.3'
 workflows:
     '.github/workflows/release.yml':
         - 'actions/checkout@v7.0.1'
-        - 'berquerant/reusable-workflows@v0.10.3'
+        - 'berquerant/reusable-workflows@v0.11.0'
         - 'helm/kind-action@v1.15.2'
     '.github/workflows/test.yml':
         - 'actions/checkout@v7.0.1'
-        - 'berquerant/reusable-workflows@v0.10.3'
+        - 'berquerant/reusable-workflows@v0.11.0'
         - 'helm/kind-action@v1.15.2'
 dependencies:
     'actions/checkout@v7.0.1':
@@ -22,9 +22,9 @@ dependencies:
         commit: 'sha1-d8cbb8045d7f43706b9177cceb36c1f91a6644d5'
         owner_id: 44036562
         repo_id: 192624594
-    'berquerant/reusable-workflows@v0.10.3':
-        ref: 'v0.10.3'
-        commit: 'sha1-5f522d5d2efb389137e3aabbbd234be8069d3dbd'
+    'berquerant/reusable-workflows@v0.11.0':
+        ref: 'v0.11.0'
+        commit: 'sha1-40661d75b68de5eee458f3aa13b95a9ae2ecb350'
         owner_id: 41062858
         repo_id: 1467715772
         uses:
