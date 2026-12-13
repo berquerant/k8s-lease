@@ -22,20 +22,29 @@
       "matchDatasources": [
         "go"
       ]
-    }
-  ],
-  "customManagers": [
+    },
     {
-      "customType": "regex",
-      "description": "Manage kind node image version",
-      "managerFilePatterns": [
-        "/^mise\\.toml$/"
+      "description": "Disable Renovate updates for Kubernetes-aligned Go dependencies (updated manually in sync with test cluster)",
+      "matchDatasources": [
+        "go"
       ],
-      "matchStrings": [
-        "KIND_NODE_IMAGE\\s*=\\s*\"(?<depName>[^:\"]+):(?<currentValue>[^\"]+)\""
+      "matchPackageNames": [
+        "k8s.io/api",
+        "k8s.io/apimachinery",
+        "k8s.io/client-go",
+        "sigs.k8s.io/controller-runtime"
       ],
-      "datasourceTemplate": "docker",
-      "versioningTemplate": "docker"
+      "enabled": false
+    },
+    {
+      "description": "Disable Renovate updates for kubectl in mise.toml (updated manually in sync with k8s API)",
+      "matchManagers": [
+        "mise"
+      ],
+      "matchDepNames": [
+        "kubectl"
+      ],
+      "enabled": false
     }
   ]
 }
