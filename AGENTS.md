@@ -199,6 +199,37 @@ Every non-generated Go package directory must include the following two files:
 
 When adding a new non-generated Go package, or when modifying a package's responsibilities or exported API, create or update both `doc.go` and `README.md` accordingly.
 
+### Updating Kubernetes Versions
+
+Keep the Kubernetes Go API modules, `controller-runtime`, `kubectl`, and `KIND_NODE_IMAGE` aligned to the same Kubernetes minor version `1.<X>.<Y>` (corresponding to Go modules `v0.<X>.<Y>`):
+
+- **`k8s.io/api`, `k8s.io/apimachinery`, `k8s.io/client-go`** (`go.mod`): Pin all three to `v0.<X>.<Y>`.
+- **`sigs.k8s.io/controller-runtime`** (`go.mod`): Pin to the latest patch of the minor release compatible with `k8s.io/client-go v0.<X>.<Y>` (see the controller-runtime compatibility matrix).
+- **`kubectl`** (`mise.toml`): Pin to `<1.X.Y>`.
+- **`KIND_NODE_IMAGE`** (`mise.toml`): Pin to `kindest/node:v<1.X.Y>` if published on Docker Hub; otherwise use the closest available `kindest/node:v<1.X.Z>` tag (and update `kind` in `mise.toml` if required by that node image).
+
+Procedure:
+
+1. Verify available target versions:
+   - `go list -m -versions k8s.io/client-go`
+   - `go list -m -versions sigs.k8s.io/controller-runtime`
+   - `mise ls-remote kubectl 1.<X>`
+   - `mise ls-remote kind`
+   - Check available `kindest/node:v1.<X>.*` tags on Docker Hub or the `kubernetes-sigs/kind` release notes.
+2. Update `kubectl` and `KIND_NODE_IMAGE` (and `kind` if needed) in `mise.toml`, then run `mise install`.
+3. Update Go dependencies and tidy `go.mod` / `go.sum`:
+   - `go get k8s.io/api@v0.<X>.<Y> k8s.io/apimachinery@v0.<X>.<Y> k8s.io/client-go@v0.<X>.<Y> sigs.k8s.io/controller-runtime@v0.<M>.<P>`
+   - `go mod tidy`
+4. Regenerate third-party license metadata:
+   - `mise run notice`
+5. Verify lint and full test suite:
+   - `mise run vet`
+   - `mise run golangci-lint`
+   - `./hack/license.sh check` (and confirm `mise run lint` passes once `NOTICE` is staged/committed)
+   - `mise run test` (validates unit, integration, and E2E tests against the updated `KIND_NODE_IMAGE` and `kubectl`)
+
+Note: `.github/workflows/test.yml` and `.github/workflows/release.yml` read `kubectl`, `kind`, and `KIND_NODE_IMAGE` from `mise.toml`, so workflow files do not need manual version edits. Renovate excludes `k8s.io/{api,apimachinery,client-go}`, `sigs.k8s.io/controller-runtime`, `kubectl`, and `KIND_NODE_IMAGE` in `renovate.json` so they are updated together manually (while `kind` remains managed by Renovate).
+
 ### CI/CD
 
 - .github/workflows/test.yml   : Runs `mise run lint`, `mise run test-short`, `mise run test-unit`, `mise run test-e2e`, and `actions-lock-verify` on Push/PR
