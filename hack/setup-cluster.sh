@@ -21,10 +21,7 @@ if [[ "$CI" = "true" ]] ; then
         exit 1
     fi
 else
-    kind() {
-        "${d}/kind" "$@"
-    }
-    log "To avoid errors caused by pre-existing resources in the kind cluster before make test-unit, make test-e2e, we will recreate the cluster."
+    log "To avoid errors caused by pre-existing resources in the kind cluster before mise run test-unit, mise run test-e2e, we will recreate the cluster."
     kind delete cluster || true
     kind create cluster --image "$1" --config "${d}/../.cluster.yaml"
 fi

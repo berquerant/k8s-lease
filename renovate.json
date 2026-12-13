@@ -27,24 +27,12 @@
   "customManagers": [
     {
       "customType": "regex",
-      "description": "Manage kind version",
-      "managerFilePatterns": [
-        "/^hack/kind$/"
-      ],
-      "matchStrings": [
-        "version=\"(?<currentValue>.*)\""
-      ],
-      "datasourceTemplate": "github-releases",
-      "depNameTemplate": "kubernetes-sigs/kind"
-    },
-    {
-      "customType": "regex",
       "description": "Manage kind node image version",
       "managerFilePatterns": [
-        "/^.github/actions/setup-env/action.yaml$/"
+        "/^mise\\.toml$/"
       ],
       "matchStrings": [
-        "KIND_NODE_IMAGE=(?<depName>.*?):(?<currentValue>.*?)"
+        "KIND_NODE_IMAGE\\s*=\\s*\"(?<depName>[^:\"]+):(?<currentValue>[^\"]+)\""
       ],
       "datasourceTemplate": "docker",
       "versioningTemplate": "docker"

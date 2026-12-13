@@ -1,3 +1,5 @@
+//go:build e2e
+
 package main_test
 
 import (
@@ -22,7 +24,7 @@ func TestInCluster(t *testing.T) {
 		namespace            = "default"
 		localPath            = "/mnt/local-data" // from .cluster.yaml
 		containerPath        = "/usr/local/dist"
-		binary               = "klock-incluster-test" // from Makefile TEST_BIN
+		binary               = "klock-incluster-test" // from mise.toml build-incluster-test
 		manifestTemplatePath = "./manifest.yaml"
 	)
 

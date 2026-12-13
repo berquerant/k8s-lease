@@ -1,3 +1,5 @@
+//go:build e2e
+
 package main_test
 
 import (
@@ -151,7 +153,7 @@ sleep %f`, k1File, tc.k1SleepSecond)
 				return
 			}
 			const k2TouchTimeToleration = time.Millisecond * 500
-			assert.True(t, k1Stat.ModTime().Add(time.Duration(tc.k1SleepSecond)*time.Second).Before(k2Stat.ModTime().Add(k2TouchTimeToleration)))
+			assert.True(t, k1Stat.ModTime().Add(time.Duration(tc.k1SleepSecond*float64(time.Second))).Before(k2Stat.ModTime().Add(k2TouchTimeToleration)))
 		})
 	}
 }

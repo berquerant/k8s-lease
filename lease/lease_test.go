@@ -1,3 +1,5 @@
+//go:build integration
+
 package lease_test
 
 import (
@@ -324,7 +326,7 @@ var _ = Describe("Locker", func() {
 				Expect(s2.called).To(BeTrue())
 				Expect(s2.canceled).To(BeFalse())
 				const s2StartTimeToleration = time.Millisecond * 500
-				Expect(s1.calledTime.Add(s1.duration).Unix()).To(BeNumerically("<=", s2.calledTime.Add(s2StartTimeToleration).Unix()))
+				Expect(s1.calledTime.Add(s1.duration)).To(BeTemporally("<=", s2.calledTime.Add(s2StartTimeToleration)))
 			})
 		}
 	})

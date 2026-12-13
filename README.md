@@ -31,6 +31,8 @@ or
   klock -l some_cmd_lease -g -- some_cmd
 
 A unique uuid is associated with the execution of some_cmd as the holder identity.
+Note: Each concurrent instance must use a unique holder identity (-g or a unique -i);
+sharing the default identity ("klock") across concurrent instances disables mutual exclusion.
 
 # Permissions
 
@@ -43,14 +45,20 @@ metadata:
 rules:
   - apiGroups: ["coordination.k8s.io"]
     resources: ["leases"]
-    verbs: ["create", "get", "update", "patch"]
+    verbs: ["create"]
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    resourceNames: ["some_cmd_lease"]
+    verbs: ["get", "update", "patch"]
 
-If you use --cleanup-lease, please add delete to the verbs.
+If you use --cleanup-lease, add "delete" to the resourceNames-scoped verbs.
+Omit resourceNames if the same Role must manage dynamic lease names.
 
 # Exit status
 
 1 if failure.
-The exit status of the given command, if klock executed it.
+The exit status of the given command, if klock executed it
+(or 128 + signal number if the command was terminated by a signal).
 
 # Flags
 
@@ -94,12 +102,14 @@ The exit status of the given command, if klock executed it.
 
 ### Prerequisites
 
-- [direnv](https://github.com/direnv/direnv)
-- go version v1.27.2+
-- docker version 28.5.1+
+- [mise](https://mise.jdx.dev/) (manages Go `1.27.5`, `golangci-lint`, `kind`, `kubectl`, and `KIND_NODE_IMAGE` via `mise.toml`)
+- Docker version 28.5.1+ (required for kind-backed integration and E2E tests)
 
-``` shell
-make init
+```shell
+mise install
+mise run lint
+mise run test-short   # fast cluster-independent unit tests
+mise run test         # full unit, integration, and E2E tests (requires Docker)
 ```
 
 ### Package Documentation

@@ -1,42 +1,34 @@
 package kconfig
 
 import (
-	"os"
-	"path/filepath"
-
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/clientcmd"
 )
 
-// Build kubeconfig.
+// Build resolves the Kubernetes client configuration.
+//
+// Resolution priority:
+//  1. Explicit kubeconfig path argument (when non-empty)
+//  2. In-cluster configuration (Pod environment)
+//  3. Default client-go loading rules ($KUBECONFIG, including multi-path lists, then ~/.kube/config)
 func Build(kubeconfig string) (*rest.Config, error) {
-	if c, err := buildInCluster(); err == nil {
+	if kubeconfig != "" {
+		return buildFromFile(kubeconfig)
+	}
+	if c, err := rest.InClusterConfig(); err == nil {
 		return c, nil
 	}
-	return build(selectPath(kubeconfig))
+	return buildFromDefaultRules()
 }
 
-func buildInCluster() (*rest.Config, error) {
-	return rest.InClusterConfig()
+func buildFromFile(kubeconfig string) (*rest.Config, error) {
+	return clientcmd.BuildConfigFromFlags("", kubeconfig)
 }
 
-func build(kubeconfig string) (*rest.Config, error) {
-	c, err := clientcmd.BuildConfigFromFlags("", kubeconfig)
-	if err != nil {
-		return nil, err
-	}
-	return c, nil
-}
-
-func selectPath(kubeconfig string) string {
-	if x := kubeconfig; x != "" {
-		return x
-	}
-	if x := os.Getenv("KUBECONFIG"); x != "" {
-		return x
-	}
-	if d, err := os.UserHomeDir(); err == nil {
-		return filepath.Join(d, ".kube", "config")
-	}
-	return ""
+func buildFromDefaultRules() (*rest.Config, error) {
+	loadingRules := clientcmd.NewDefaultClientConfigLoadingRules()
+	return clientcmd.NewNonInteractiveDeferredLoadingClientConfig(
+		loadingRules,
+		&clientcmd.ConfigOverrides{},
+	).ClientConfig()
 }

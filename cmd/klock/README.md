@@ -15,9 +15,10 @@ The user-facing documentation (flags, RBAC, exit codes) is in the [top-level REA
 3. Split the command after `--` (`commandArgs`). A missing command, or arguments before `--`, is an error.
 4. Build the kubeconfig ([kconfig](../../kconfig)) and the clientset, then create the `Locker` ([lease](../../lease)).
    The holder identity is `--identity`, or a random UUID with `--generate-identity`.
-   The election timeout is the larger of `--wait` and `--timeout`.
-5. Run the command with [process](../../process). `SIGINT` and `SIGTERM` cancel the context, which makes the child receive `--signal`.
-6. Map the result to an exit code (`handleRunError`).
+   `--wait` and `--timeout` are mutually exclusive aliases for the election timeout.
+   Repeated `--labels` flags are merged.
+5. Run the command with [process](../../process). `SIGINT` and `SIGTERM` cancel the context, which signals the child process group with `--signal`.
+6. Map the result to an exit code (`exitCodeFromRunError`).
 
 ## Exit codes
 
@@ -25,10 +26,12 @@ The user-facing documentation (flags, RBAC, exit codes) is in the [top-level REA
 |---|---|
 | Command succeeded | 0 |
 | Lock was not acquired within `--wait` | `--conflict-exit-code` (default 1) |
-| The command failed after the lock was acquired | The command's exit code |
+| The command exited non-zero after the lock was acquired | The command's exit code |
+| The command was terminated by a signal | `128 + signal` (e.g., 137 for `SIGKILL`) |
 | Any other klock error | 1 |
 
 ## Notes
 
 - Everything after the first `--` is passed to the command untouched.
-- Failures are logged through klog and the process exits via `klog.FlushAndExit`.
+- Always pass `-g` or a unique `-i` per concurrent instance; sharing the default identity (`"klock"`) disables mutual exclusion.
+- Failures are logged through klog and `main` exits via `klog.FlushAndExit`.

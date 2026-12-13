@@ -5,6 +5,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -25,14 +26,9 @@ import (
 
 const exitCodeFailure = 1
 
-func fail(ctx context.Context, err error) {
-	failWith(ctx, exitCodeFailure, err)
-}
-
-func failWith(ctx context.Context, exitCode int, err error) {
+func logError(ctx context.Context, err error) {
 	logger := logging.FromContext(ctx)
 	logger.Error(err, "failed!")
-	klog.FlushAndExit(klog.ExitFlushTimeout, exitCode)
 }
 
 const usage = `klock -- manage locks from shell scripts within Kubernetes
@@ -62,6 +58,8 @@ or
   klock -l some_cmd_lease -g -- some_cmd
 
 A unique uuid is associated with the execution of some_cmd as the holder identity.
+Note: Each concurrent instance must use a unique holder identity (-g or a unique -i);
+sharing the default identity ("klock") across concurrent instances disables mutual exclusion.
 
 # Permissions
 
@@ -74,14 +72,20 @@ metadata:
 rules:
   - apiGroups: ["coordination.k8s.io"]
     resources: ["leases"]
-    verbs: ["create", "get", "update", "patch"]
+    verbs: ["create"]
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    resourceNames: ["some_cmd_lease"]
+    verbs: ["get", "update", "patch"]
 
-If you use --cleanup-lease, please add delete to the verbs.
+If you use --cleanup-lease, add "delete" to the resourceNames-scoped verbs.
+Omit resourceNames if the same Role must manage dynamic lease names.
 
 # Exit status
 
 %d if failure.
-The exit status of the given command, if klock executed it.
+The exit status of the given command, if klock executed it
+(or 128 + signal number if the command was terminated by a signal).
 
 # Flags
 
@@ -107,14 +111,15 @@ type cliConfig struct {
 	additionalLabels *labels.Set
 }
 
-func newFlagSet() (*pflag.FlagSet, *cliConfig) {
-	fs := pflag.NewFlagSet("main", pflag.ExitOnError)
+func newFlagSet(out io.Writer) (*pflag.FlagSet, *cliConfig) {
+	fs := pflag.NewFlagSet("main", pflag.ContinueOnError)
+	fs.SetOutput(out)
 	fs.Usage = func() {
-		fmt.Printf(usage, lease.LabelsIntoString(lease.CommonLabels()), exitCodeFailure)
+		_, _ = fmt.Fprintf(out, usage, lease.LabelsIntoString(lease.CommonLabels()), exitCodeFailure)
 		fs.PrintDefaults()
 	}
 	{
-		klogFlags := flag.NewFlagSet("klog", flag.ExitOnError)
+		klogFlags := flag.NewFlagSet("klog", flag.ContinueOnError)
 		klog.InitFlags(klogFlags)
 		fs.AddGoFlagSet(klogFlags)
 	}
@@ -149,7 +154,7 @@ func newFlagSet() (*pflag.FlagSet, *cliConfig) {
 		if err != nil {
 			return err
 		}
-		*cfg.additionalLabels = x
+		*cfg.additionalLabels = labels.Merge(*cfg.additionalLabels, x)
 		return nil
 	})
 	fs.FuncP("signal", "s", `Specify the signal to be sent on cancel; SIGNAL may be a name like 'HUP' or a number;
@@ -163,7 +168,31 @@ default is TERM; see 'kill -l' for a list of signals`, func(v string) error {
 	return fs, cfg
 }
 
-func (c *cliConfig) buildLocker(ctx context.Context) (*lease.Locker, error) {
+var (
+	errConflictingFlags = errors.New("ConflictingFlags")
+	errInvalidFlagValue = errors.New("InvalidFlagValue")
+)
+
+func (c *cliConfig) resolveWaitTimeout(fs *pflag.FlagSet) (time.Duration, error) {
+	waitChanged := fs.Changed("wait")
+	timeoutChanged := fs.Changed("timeout")
+	if waitChanged && timeoutChanged {
+		return 0, fmt.Errorf("%w: --wait and --timeout cannot be used together", errConflictingFlags)
+	}
+	if timeoutChanged {
+		return *c.timeout, nil
+	}
+	return *c.wait, nil
+}
+
+func (c *cliConfig) buildLocker(fs *pflag.FlagSet) (*lease.Locker, error) {
+	if *c.killAfter < 0 {
+		return nil, fmt.Errorf("%w: --kill-after must be non-negative", errInvalidFlagValue)
+	}
+	waitTimeout, err := c.resolveWaitTimeout(fs)
+	if err != nil {
+		return nil, err
+	}
 	kubeconfig, err := kconfig.Build(*c.kubeconfigPath)
 	if err != nil {
 		return nil, fmt.Errorf("%w: failed to build kubeconfig", err)
@@ -179,15 +208,15 @@ func (c *cliConfig) buildLocker(ctx context.Context) (*lease.Locker, error) {
 		lease.WithLeaseDuration(*c.leaseDuration),
 		lease.WithRenewDeadline(*c.renewDeadline),
 		lease.WithRetryPeriod(*c.retryPeriod),
-		lease.WithLeaderElectTimeout(max(*c.wait, *c.timeout)),
+		lease.WithLeaderElectTimeout(waitTimeout),
 	)
 }
 
-func runProcess(ctx context.Context, locker *lease.Locker, cfg *cliConfig, args []string) error {
+func runProcess(ctx context.Context, locker *lease.Locker, cfg *cliConfig, args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	proc := process.NewProcess(locker, args[0], args[1:]...)
-	proc.Stdin = os.Stdin
-	proc.Stdout = os.Stdout
-	proc.Stderr = os.Stderr
+	proc.Stdin = stdin
+	proc.Stdout = stdout
+	proc.Stderr = stderr
 	proc.WaitDelay = *cfg.killAfter
 	proc.CancelSignal = *cfg.cancelSignal
 	pCtx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
@@ -197,48 +226,65 @@ func runProcess(ctx context.Context, locker *lease.Locker, cfg *cliConfig, args 
 	return err
 }
 
-func handleRunError(ctx context.Context, err error, conflictExitCode int) {
+func exitCodeFromExitError(exitErr *exec.ExitError) int {
+	if status, ok := exitErr.Sys().(syscall.WaitStatus); ok && status.Signaled() {
+		return 128 + int(status.Signal())
+	}
+	return exitErr.ExitCode()
+}
+
+func exitCodeFromRunError(err error, conflictExitCode int) int {
 	if errors.Is(err, lease.ErrElectTimedOut) {
-		failWith(ctx, conflictExitCode, err)
+		return conflictExitCode
 	}
 	var exitErr *exec.ExitError
 	if errors.As(err, &exitErr) {
-		failWith(ctx, exitErr.ExitCode(), err)
+		return exitCodeFromExitError(exitErr)
 	}
-	fail(ctx, err)
+	return exitCodeFailure
 }
 
-func main() {
-	fs, cfg := newFlagSet()
-	err := fs.Parse(os.Args)
+func run(ctx context.Context, osArgs []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	fs, cfg := newFlagSet(stderr)
+	err := fs.Parse(osArgs)
 	if errors.Is(err, pflag.ErrHelp) {
-		return
+		return 0
 	}
-
-	ctx := klog.NewContext(context.Background(), klog.NewKlogr().WithName("klock"))
-
 	if err != nil {
-		fail(ctx, fmt.Errorf("%w: failed to parse flags", err))
+		logError(ctx, fmt.Errorf("%w: failed to parse flags", err))
+		return exitCodeFailure
 	}
 	if *cfg.version {
-		if err := versionpkg.Write(os.Stdout); err != nil {
-			fail(ctx, err)
+		if err := versionpkg.Write(stdout); err != nil {
+			logError(ctx, err)
+			return exitCodeFailure
 		}
-		return
+		return 0
 	}
 
 	args, err := commandArgs(fs)
 	if err != nil {
-		fail(ctx, fmt.Errorf("%w: invalid program and arguments to be executed", err))
+		logError(ctx, fmt.Errorf("%w: invalid program and arguments to be executed", err))
+		return exitCodeFailure
 	}
 
-	locker, err := cfg.buildLocker(ctx)
+	locker, err := cfg.buildLocker(fs)
 	if err != nil {
-		fail(ctx, fmt.Errorf("%w: failed to create locker", err))
+		logError(ctx, fmt.Errorf("%w: failed to create locker", err))
+		return exitCodeFailure
 	}
 
-	if err := runProcess(ctx, locker, cfg, args); err != nil {
-		handleRunError(ctx, err, int(*cfg.conflictExitCode))
+	if err := runProcess(ctx, locker, cfg, args, stdin, stdout, stderr); err != nil {
+		logError(ctx, err)
+		return exitCodeFromRunError(err, int(*cfg.conflictExitCode))
+	}
+	return 0
+}
+
+func main() {
+	ctx := klog.NewContext(context.Background(), klog.NewKlogr().WithName("klock"))
+	if code := run(ctx, os.Args, os.Stdin, os.Stdout, os.Stderr); code != 0 {
+		klog.FlushAndExit(klog.ExitFlushTimeout, code)
 	}
 }
 

@@ -1,3 +1,5 @@
+//go:build e2e
+
 package main_test
 
 import (
@@ -22,7 +24,7 @@ func cleanupLeases() error {
 
 const (
 	klock   = "../bin/klock"
-	kubectl = "../hack/kubectl"
+	kubectl = "kubectl"
 )
 
 func newKlock(arg ...string) *runner {

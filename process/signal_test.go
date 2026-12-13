@@ -59,3 +59,16 @@ func TestNewSignal(t *testing.T) {
 		})
 	}
 }
+
+func TestSignalIntoStringAndInt(t *testing.T) {
+	assert.Equal(t, "", process.SignalIntoString(nil))
+	assert.Equal(t, "SIGTERM", process.SignalIntoString(syscall.SIGTERM))
+
+	n, ok := process.SignalIntoInt(nil)
+	assert.False(t, ok)
+	assert.Zero(t, n)
+
+	n, ok = process.SignalIntoInt(syscall.SIGTERM)
+	assert.True(t, ok)
+	assert.Equal(t, int(syscall.SIGTERM), n)
+}
