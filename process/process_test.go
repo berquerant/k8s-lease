@@ -3,7 +3,10 @@ package process_test
 import (
 	"bytes"
 	"context"
+	"strconv"
+	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -101,4 +104,36 @@ func TestProcessRunDoesNotLogSecretArgsAtV0(t *testing.T) {
 
 	assert.Contains(t, logBuf.String(), "echo")
 	assert.NotContains(t, logBuf.String(), "super-secret-value")
+}
+
+func TestProcessRunCancelsProcessGroup(t *testing.T) {
+	cs := fake.NewClientset()
+	locker, err := lease.NewLocker(
+		"default", "pgid-cancel-lease", "holder-1", cs.CoordinationV1(),
+		lease.WithLeaseDuration(2*time.Second),
+		lease.WithRenewDeadline(1*time.Second),
+		lease.WithRetryPeriod(50*time.Millisecond),
+	)
+	require.NoError(t, err)
+
+	var stdout syncBuffer
+	proc := process.NewProcess(locker, "sh", "-c", "sleep 30 & echo $!; wait")
+	proc.Stdout = &stdout
+	proc.CancelSignal = syscall.SIGTERM
+	proc.WaitDelay = 500 * time.Millisecond
+
+	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+	defer cancel()
+
+	err = proc.Run(ctx)
+	assert.Error(t, err)
+
+	pidStr := strings.TrimSpace(stdout.String())
+	require.NotEmpty(t, pidStr, "expected grandchild pid on stdout")
+	pid, err := strconv.Atoi(pidStr)
+	require.NoError(t, err)
+
+	assert.Eventually(t, func() bool {
+		return syscall.Kill(pid, 0) != nil
+	}, 2*time.Second, 50*time.Millisecond, "grandchild process should be terminated with process group")
 }

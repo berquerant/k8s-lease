@@ -56,21 +56,33 @@ func (p *Process) Run(ctx context.Context) error {
 		logger = p.locker.Logger(ctx)
 		run    = func(ctx context.Context) error {
 			cmd := exec.CommandContext(ctx, p.Args[0], p.Args[1:]...)
+			cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 			cmd.Stdin = p.Stdin
 			cmd.Stdout = p.Stdout
 			cmd.Stderr = p.Stderr
 			cmd.WaitDelay = p.WaitDelay
-			if s := p.CancelSignal; s != nil && s != syscall.Signal(0) {
-				cmd.Cancel = func() error {
-					sigstr := SignalIntoString(s)
-					signum, _ := SignalIntoInt(s)
-					logger.V(0).Info("process cancel", "signal", sigstr, "signum", signum, "waitDelay", cmd.WaitDelay)
-					return cmd.Process.Signal(s)
+			cmd.Cancel = func() error {
+				s := p.CancelSignal
+				if s == nil || s == syscall.Signal(0) {
+					s = syscall.SIGKILL
 				}
+				sigstr := SignalIntoString(s)
+				signum, _ := SignalIntoInt(s)
+				logger.V(0).Info("process cancel", "signal", sigstr, "signum", signum, "waitDelay", cmd.WaitDelay)
+				if sig, ok := s.(syscall.Signal); ok {
+					if err := syscall.Kill(-cmd.Process.Pid, sig); err != nil && !errors.Is(err, syscall.ESRCH) {
+						return err
+					}
+					return nil
+				}
+				return cmd.Process.Signal(s)
 			}
 			logger.V(0).Info("process start", "program", p.Args[0])
 			logger.V(2).Info("process args", "command", cmd.Args)
 			err := cmd.Run()
+			if ctx.Err() != nil && cmd.Process != nil {
+				_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+			}
 			logger.V(0).Info("process end")
 			return err
 		}

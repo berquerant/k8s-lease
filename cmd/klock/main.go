@@ -149,7 +149,7 @@ func newFlagSet() (*pflag.FlagSet, *cliConfig) {
 		if err != nil {
 			return err
 		}
-		*cfg.additionalLabels = x
+		*cfg.additionalLabels = labels.Merge(*cfg.additionalLabels, x)
 		return nil
 	})
 	fs.FuncP("signal", "s", `Specify the signal to be sent on cancel; SIGNAL may be a name like 'HUP' or a number;
@@ -163,7 +163,31 @@ default is TERM; see 'kill -l' for a list of signals`, func(v string) error {
 	return fs, cfg
 }
 
-func (c *cliConfig) buildLocker(ctx context.Context) (*lease.Locker, error) {
+var (
+	errConflictingFlags = errors.New("ConflictingFlags")
+	errInvalidFlagValue = errors.New("InvalidFlagValue")
+)
+
+func (c *cliConfig) resolveWaitTimeout(fs *pflag.FlagSet) (time.Duration, error) {
+	waitChanged := fs.Changed("wait")
+	timeoutChanged := fs.Changed("timeout")
+	if waitChanged && timeoutChanged {
+		return 0, fmt.Errorf("%w: --wait and --timeout cannot be used together", errConflictingFlags)
+	}
+	if timeoutChanged {
+		return *c.timeout, nil
+	}
+	return *c.wait, nil
+}
+
+func (c *cliConfig) buildLocker(fs *pflag.FlagSet) (*lease.Locker, error) {
+	if *c.killAfter < 0 {
+		return nil, fmt.Errorf("%w: --kill-after must be non-negative", errInvalidFlagValue)
+	}
+	waitTimeout, err := c.resolveWaitTimeout(fs)
+	if err != nil {
+		return nil, err
+	}
 	kubeconfig, err := kconfig.Build(*c.kubeconfigPath)
 	if err != nil {
 		return nil, fmt.Errorf("%w: failed to build kubeconfig", err)
@@ -179,7 +203,7 @@ func (c *cliConfig) buildLocker(ctx context.Context) (*lease.Locker, error) {
 		lease.WithLeaseDuration(*c.leaseDuration),
 		lease.WithRenewDeadline(*c.renewDeadline),
 		lease.WithRetryPeriod(*c.retryPeriod),
-		lease.WithLeaderElectTimeout(max(*c.wait, *c.timeout)),
+		lease.WithLeaderElectTimeout(waitTimeout),
 	)
 }
 
@@ -197,13 +221,20 @@ func runProcess(ctx context.Context, locker *lease.Locker, cfg *cliConfig, args 
 	return err
 }
 
+func exitCodeFromExitError(exitErr *exec.ExitError) int {
+	if status, ok := exitErr.Sys().(syscall.WaitStatus); ok && status.Signaled() {
+		return 128 + int(status.Signal())
+	}
+	return exitErr.ExitCode()
+}
+
 func handleRunError(ctx context.Context, err error, conflictExitCode int) {
 	if errors.Is(err, lease.ErrElectTimedOut) {
 		failWith(ctx, conflictExitCode, err)
 	}
 	var exitErr *exec.ExitError
 	if errors.As(err, &exitErr) {
-		failWith(ctx, exitErr.ExitCode(), err)
+		failWith(ctx, exitCodeFromExitError(exitErr), err)
 	}
 	fail(ctx, err)
 }
@@ -232,7 +263,7 @@ func main() {
 		fail(ctx, fmt.Errorf("%w: invalid program and arguments to be executed", err))
 	}
 
-	locker, err := cfg.buildLocker(ctx)
+	locker, err := cfg.buildLocker(fs)
 	if err != nil {
 		fail(ctx, fmt.Errorf("%w: failed to create locker", err))
 	}

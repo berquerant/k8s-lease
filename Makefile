@@ -2,7 +2,6 @@ BIN := bin/klock
 CMD := "./cmd/klock"
 THIRD_PARTY_LICENSES := NOTICE
 TEST_BIN := bin/klock-incluster-test
-GITHUB_ENV := .env.github
 
 
 #
@@ -50,8 +49,8 @@ vet:
 
 .PHONY: golangci-lint
 golangci-lint:
-	go tool golangci-lint config verify -v
-	go tool golangci-lint run
+	golangci-lint config verify -v
+	golangci-lint run
 
 .PHONY: check-licenses-diff
 check-licenses-diff: $(THIRD_PARTY_LICENSES)
@@ -69,10 +68,6 @@ check-licenses: check-licenses-diff
 $(THIRD_PARTY_LICENSES):
 	./hack/license.sh report > $@
 
-.PHONY: $(GITHUB_ENV)
-$(GITHUB_ENV): .github/actions/setup-env/action.yaml
-	yq '.runs.steps[0].run' $< | awk '/.+=.+/' > $@
-
 .PHONY: generate
 generate:
 	go generate ./...
@@ -80,13 +75,3 @@ generate:
 .PHONY: clean-generated
 clean-generated:
 	find . -name "*_generated.go" -type f -delete
-
-
-#
-# etc
-#
-.PHONY: clean-tools
-clean-tools:
-	rm -f bin/kubectl bin/kind
-
-init: $(GITHUB_ENV)

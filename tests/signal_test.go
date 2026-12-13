@@ -90,7 +90,7 @@ func testSignalCancel(t *testing.T, bin string) {
 			cancelSignal:  "INT",
 			killAfter:     "2s",
 			want:          "SIGINT\n",
-			exit:          255,
+			exit:          137,
 		},
 		{
 			title:         "should not SIGKILL",
