@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/berquerant/k8s-lease/logging"
+	k8serrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/labels"
 	coordinationv1client "k8s.io/client-go/kubernetes/typed/coordination/v1"
@@ -187,18 +188,29 @@ func (s *Locker) LockAndRun(ctx context.Context, f func(context.Context) error) 
 
 	electResultC := s.watchElection(ctx, cancel, startedC)
 	le.Run(ctx)
-	var errs []error
-	switch <-electResultC {
+	result := <-electResultC
+	select {
+	case <-startedC:
+		result = electSucceeded
+	default:
+	}
+
+	var (
+		errs    []error
+		elected bool
+	)
+	switch result {
 	case electTimedOut:
 		errs = append(errs, ErrElectTimedOut)
 	case electCanceled:
 		errs = append(errs, ctx.Err())
 	case electSucceeded:
+		elected = true
 		errs = append(errs, <-onStartedLeadingDoneC)
 	}
 	cancel()
 
-	if s.needCleanup {
+	if s.needCleanup && elected {
 		logger.V(1).Info("cleanup lease")
 		if err := s.cleanup(parentCtx); err != nil {
 			errs = append(errs, fmt.Errorf("%w: failed to cleanup lease: %s", err, s))
@@ -223,7 +235,9 @@ func (s *Locker) watchElection(ctx context.Context, cancel context.CancelFunc, s
 		logger.V(1).Info("waiting the leader election", "timeout", s.leaderElectTimeout)
 		var timeoutC <-chan time.Time
 		if s.leaderElectTimeout > 0 {
-			timeoutC = time.After(s.leaderElectTimeout)
+			timer := time.NewTimer(s.leaderElectTimeout)
+			defer timer.Stop()
+			timeoutC = timer.C
 		}
 		select {
 		case <-ctx.Done():
@@ -284,21 +298,37 @@ func (s *Locker) newElectionConfig(
 	}
 }
 
-// cleanup deletes the created lease.
-// parentCtx is the context passed to LockAndRun before internal cancellation;
-// it remains valid for external signals (e.g. SIGTERM) during cleanup.
+// cleanup deletes the created lease if it is still unheld or held by this locker.
+// parentCtx is detached from cancellation via context.WithoutCancel so cleanup can
+// complete within cleanupTimeout even after external signals (e.g. SIGTERM).
 func (s *Locker) cleanup(parentCtx context.Context) error {
-	ctx, cancel := context.WithTimeout(parentCtx, cleanupTimeout)
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(parentCtx), cleanupTimeout)
 	defer cancel()
+	logger := s.Logger(ctx)
 	c := s.client.Leases(s.namespace)
 	x, err := c.Get(ctx, s.name, metav1.GetOptions{})
 	if err != nil {
+		if k8serrors.IsNotFound(err) {
+			return nil
+		}
 		return err
 	}
-	return c.Delete(ctx, s.name, metav1.DeleteOptions{
+	if holder := ptr.Deref(x.Spec.HolderIdentity, ""); holder != "" && holder != s.id {
+		logger.V(1).Info("skip cleanup because lease is held by another holder", "holder", holder)
+		return nil
+	}
+	uid := x.GetUID()
+	rv := x.GetResourceVersion()
+	err = c.Delete(ctx, s.name, metav1.DeleteOptions{
 		PropagationPolicy: ptr.To(metav1.DeletePropagationBackground),
 		Preconditions: &metav1.Preconditions{
-			UID: new(x.GetUID()),
+			UID:             &uid,
+			ResourceVersion: &rv,
 		},
 	})
+	if k8serrors.IsNotFound(err) || k8serrors.IsConflict(err) {
+		logger.V(1).Info("skip cleanup because lease was already removed or updated", "reason", err.Error())
+		return nil
+	}
+	return err
 }

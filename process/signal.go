@@ -49,6 +49,9 @@ func SignalIntoInt(s os.Signal) (int, bool) {
 }
 
 func SignalIntoString(s os.Signal) string {
+	if s == nil {
+		return ""
+	}
 	if v, ok := s.(syscall.Signal); ok {
 		return unix.SignalName(v)
 	}

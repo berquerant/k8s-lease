@@ -60,7 +60,7 @@ func (p *Process) Run(ctx context.Context) error {
 			cmd.Stdout = p.Stdout
 			cmd.Stderr = p.Stderr
 			cmd.WaitDelay = p.WaitDelay
-			if s := p.CancelSignal; s != syscall.Signal(0) {
+			if s := p.CancelSignal; s != nil && s != syscall.Signal(0) {
 				cmd.Cancel = func() error {
 					sigstr := SignalIntoString(s)
 					signum, _ := SignalIntoInt(s)
@@ -68,7 +68,8 @@ func (p *Process) Run(ctx context.Context) error {
 					return cmd.Process.Signal(s)
 				}
 			}
-			logger.V(0).Info("process start", "command", cmd.Args)
+			logger.V(0).Info("process start", "program", p.Args[0])
+			logger.V(2).Info("process args", "command", cmd.Args)
 			err := cmd.Run()
 			logger.V(0).Info("process end")
 			return err
