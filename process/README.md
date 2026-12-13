@@ -19,9 +19,11 @@ Runs an external command under the lock of a `lease.Locker`.
 
 ## Cancellation behavior
 
-- `CancelSignal` is sent to the child when the context is cancelled. If it is `syscall.Signal(0)`, `os/exec`'s default (`SIGKILL`) applies.
-- `WaitDelay` is the grace period after that signal before the process is killed (`--kill-after` in klock).
-- A non-zero exit of the command is returned as an `*exec.ExitError` wrapped in the error, so callers can use `errors.As` to get the exit code.
+- The child command runs in its own process group (`SysProcAttr{Setpgid: true}`).
+- On context cancellation, `CancelSignal` is sent to the entire child process group (`-pid`). If `CancelSignal` is `nil` or `syscall.Signal(0)`, `SIGKILL` is sent to the process group.
+- `WaitDelay` is the grace period after that signal before the process is killed (`--kill-after` in klock); any remaining processes in the group are cleaned up with `SIGKILL` after `cmd.Run()` returns on cancellation.
+- At verbosity `V(0)`, only the program name (`p.Args[0]`) is logged; full command arguments (`cmd.Args`) are logged at `V(2)` to avoid exposing sensitive CLI arguments by default.
+- A non-zero exit of the command is returned as an `*exec.ExitError` wrapped in the error, so callers can use `errors.As` to get the exit code or wait status.
 
 ## Example
 

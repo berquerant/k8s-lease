@@ -58,6 +58,8 @@ or
   klock -l some_cmd_lease -g -- some_cmd
 
 A unique uuid is associated with the execution of some_cmd as the holder identity.
+Note: Each concurrent instance must use a unique holder identity (-g or a unique -i);
+sharing the default identity ("klock") across concurrent instances disables mutual exclusion.
 
 # Permissions
 
@@ -70,14 +72,20 @@ metadata:
 rules:
   - apiGroups: ["coordination.k8s.io"]
     resources: ["leases"]
-    verbs: ["create", "get", "update", "patch"]
+    verbs: ["create"]
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    resourceNames: ["some_cmd_lease"]
+    verbs: ["get", "update", "patch"]
 
-If you use --cleanup-lease, please add delete to the verbs.
+If you use --cleanup-lease, add "delete" to the resourceNames-scoped verbs.
+Omit resourceNames if the same Role must manage dynamic lease names.
 
 # Exit status
 
 %d if failure.
-The exit status of the given command, if klock executed it.
+The exit status of the given command, if klock executed it
+(or 128 + signal number if the command was terminated by a signal).
 
 # Flags
 
