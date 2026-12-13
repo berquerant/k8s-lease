@@ -68,7 +68,11 @@ run = [
 
 [tasks.lint]
 description = "Run all lint checks (licenses, vet, golangci-lint)"
-depends = ["check-licenses", "vet", "golangci-lint"]
+run = [
+  { task = "check-licenses" },
+  { task = "vet" },
+  { task = "golangci-lint" },
+]
 
 [tasks.generate]
 description = "Run go generate"
