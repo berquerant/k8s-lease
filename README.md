@@ -101,3 +101,12 @@ The exit status of the given command, if klock executed it.
 ``` shell
 make init
 ```
+
+### Package Documentation
+
+Every non-generated Go package directory must include:
+
+- `doc.go`: Package comment and `package` declaration only.
+- `README.md`: Structured overview of the package's purpose, main API, and usage.
+
+See [AGENTS.md](./AGENTS.md#package-documentation) for full development guidelines.
