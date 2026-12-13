@@ -25,6 +25,8 @@ The `klock` command is useful when you want to prevent concurrent execution of t
 - bin/              : Build artifacts
 - .github/workflows/: CI: test.yml / release.yml
 
+Each non-generated Go package directory (`cmd/klock`, `lease`, `process`, `kconfig`, `logging`, `version`, `tests`) includes `doc.go` and `README.md` (see [Package Documentation](#package-documentation)).
+
 ---
 
 ## Key Components
@@ -174,6 +176,15 @@ The go:generate directive is at the top of lease/lease.go.
   make generate
   # or
   go generate ./...
+
+### Package Documentation
+
+Every non-generated Go package directory must include the following two files:
+
+- `doc.go`: Contains only the Go package comment (`// Package <name> ...` or `// Command <name> ...` for CLI entry points) and the `package` declaration.
+- `README.md`: Explains the package's overview, responsibilities, main API, usage or processing flow, and important notes in clear, structured English prose.
+
+When adding a new non-generated Go package, or when modifying a package's responsibilities or exported API, create or update both `doc.go` and `README.md` accordingly.
 
 ### CI/CD
 
