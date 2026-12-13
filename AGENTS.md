@@ -173,9 +173,11 @@ Note: Always specify `-g` or a unique `-i` per concurrent instance; sharing the 
 
 ### Test Strategy
 
-- `cmd/klock/main_test.go`, `kconfig/config_test.go`, `logging/context_test.go`, `version/version_test.go`, `lease/unit_test.go`, `lease/label_test.go`, `process/*_test.go`: Cluster-independent unit tests (`mise run test-short`)
-- `lease/lease_test.go`: Integration tests for Locker using Ginkgo/Gomega on kind (parallel execution, timeout, cleanup; skipped under `-short`)
-- `tests/`: E2E tests for the full klock command on a kind cluster using testify
+Tests are categorized using Go build tags so `go test ./...` runs all cluster-independent unit tests by default without hardcoding package paths:
+
+- Default (no build tag): Cluster-independent unit tests (`cmd/klock/main_test.go`, `kconfig/config_test.go`, `logging/context_test.go`, `version/version_test.go`, `lease/unit_test.go`, `lease/label_test.go`, `process/*_test.go`) — run via `mise run test-short` (`go test -race ./...`)
+- `//go:build integration`: Integration tests for Locker using Ginkgo/Gomega on kind (`lease/lease_test.go`, `lease/suite_test.go`) — run via `mise run test-unit` (`go test -tags=integration -race ./...`)
+- `//go:build e2e`: E2E tests for the full klock command on a kind cluster using testify (`tests/*_test.go`) — run via `mise run test-e2e` (`go test -tags=e2e -race ./...`)
 
 Integration and E2E tests require a kind cluster (hack/setup-cluster.sh).
 

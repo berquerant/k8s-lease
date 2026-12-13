@@ -27,6 +27,9 @@ linters:
           - gosec
 
 run:
+  build-tags:
+    - integration
+    - e2e
   concurrency: 4
   timeout: 3m
   allow-parallel-runners: true

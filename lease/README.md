@@ -56,5 +56,5 @@ return locker.LockAndRun(ctx, func(ctx context.Context) error {
 
 ## Tests
 
-- `unit_test.go` and `label_test.go` are cluster-independent unit tests (`mise run test-short`).
-- `lease_test.go` and `suite_test.go` are Ginkgo/Gomega integration tests that need a kind cluster (`mise run test-unit` / `mise run test`, skipped under `-short`).
+- `unit_test.go` and `label_test.go` are cluster-independent unit tests (no build tag; run via `mise run test-short` / `go test -race ./...`).
+- `lease_test.go` and `suite_test.go` are Ginkgo/Gomega integration tests gated by `//go:build integration` that need a kind cluster (`mise run test-unit` / `mise run test`).

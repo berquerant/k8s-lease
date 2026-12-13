@@ -22,20 +22,17 @@ run = './hack/setup-cluster.sh "$KIND_NODE_IMAGE"'
 
 [tasks.test-short]
 description = "Run cluster-independent unit tests"
-run = "go test -short -race ./cmd/... ./kconfig/... ./lease/... ./logging/... ./process/... ./version/..."
+run = "go test -race ./..."
 
 [tasks.test-unit]
 description = "Run unit and lease integration tests (requires kind cluster)"
 depends = ["setup-cluster"]
-run = [
-  "go test $(go list ./... | grep -v -E '/(lease|tests)')",
-  "go test ./lease/ -race -ginkgo.v",
-]
+run = "go test -tags=integration -race ./..."
 
 [tasks.test-e2e]
 description = "Run E2E tests (requires kind cluster)"
 depends = ["build", "build-incluster-test", "setup-cluster"]
-run = "go test -race ./tests/..."
+run = "go test -tags=e2e -race ./..."
 
 [tasks.test]
 description = "Run all unit, integration, and E2E tests"
@@ -60,7 +57,7 @@ run = "./hack/license.sh check"
 
 [tasks.vet]
 description = "Run go vet"
-run = "go vet ./..."
+run = "go vet -tags=integration,e2e ./..."
 
 [tasks.golangci-lint]
 description = "Verify golangci-lint config and run linters"

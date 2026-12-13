@@ -20,10 +20,11 @@ The tests need the built binary and a cluster:
 mise run test-e2e   # or `mise run test` to run unit tests as well
 ```
 
-`mise run test-e2e` builds `bin/klock` and `bin/klock-incluster-test` and sets up the kind cluster (`hack/setup-cluster.sh`) before running `go test -race ./tests/...`. Docker is required.
+`mise run test-e2e` builds `bin/klock` and `bin/klock-incluster-test` and sets up the kind cluster (`hack/setup-cluster.sh`) before running `go test -tags=e2e -race ./...`. Docker is required.
 Leases created by klock are removed between tests using the common label selector (`lease.CommonLabels()`).
 
 ## Notes
 
+- All `*_test.go` files in this directory are gated by the `//go:build e2e` build tag.
 - The directory has two packages: `main` (`signal.go`, `doc.go`) and `main_test` (the tests).
-- Running `go test` directly requires `bin/klock` to be built beforehand (`mise run build`).
+- Running `go test -tags=e2e ./tests/...` directly requires `bin/klock` to be built beforehand (`mise run build`).
