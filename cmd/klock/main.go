@@ -5,6 +5,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -25,14 +26,9 @@ import (
 
 const exitCodeFailure = 1
 
-func fail(ctx context.Context, err error) {
-	failWith(ctx, exitCodeFailure, err)
-}
-
-func failWith(ctx context.Context, exitCode int, err error) {
+func logError(ctx context.Context, err error) {
 	logger := logging.FromContext(ctx)
 	logger.Error(err, "failed!")
-	klog.FlushAndExit(klog.ExitFlushTimeout, exitCode)
 }
 
 const usage = `klock -- manage locks from shell scripts within Kubernetes
@@ -107,14 +103,15 @@ type cliConfig struct {
 	additionalLabels *labels.Set
 }
 
-func newFlagSet() (*pflag.FlagSet, *cliConfig) {
-	fs := pflag.NewFlagSet("main", pflag.ExitOnError)
+func newFlagSet(out io.Writer) (*pflag.FlagSet, *cliConfig) {
+	fs := pflag.NewFlagSet("main", pflag.ContinueOnError)
+	fs.SetOutput(out)
 	fs.Usage = func() {
-		fmt.Printf(usage, lease.LabelsIntoString(lease.CommonLabels()), exitCodeFailure)
+		_, _ = fmt.Fprintf(out, usage, lease.LabelsIntoString(lease.CommonLabels()), exitCodeFailure)
 		fs.PrintDefaults()
 	}
 	{
-		klogFlags := flag.NewFlagSet("klog", flag.ExitOnError)
+		klogFlags := flag.NewFlagSet("klog", flag.ContinueOnError)
 		klog.InitFlags(klogFlags)
 		fs.AddGoFlagSet(klogFlags)
 	}
@@ -207,11 +204,11 @@ func (c *cliConfig) buildLocker(fs *pflag.FlagSet) (*lease.Locker, error) {
 	)
 }
 
-func runProcess(ctx context.Context, locker *lease.Locker, cfg *cliConfig, args []string) error {
+func runProcess(ctx context.Context, locker *lease.Locker, cfg *cliConfig, args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	proc := process.NewProcess(locker, args[0], args[1:]...)
-	proc.Stdin = os.Stdin
-	proc.Stdout = os.Stdout
-	proc.Stderr = os.Stderr
+	proc.Stdin = stdin
+	proc.Stdout = stdout
+	proc.Stderr = stderr
 	proc.WaitDelay = *cfg.killAfter
 	proc.CancelSignal = *cfg.cancelSignal
 	pCtx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
@@ -228,48 +225,58 @@ func exitCodeFromExitError(exitErr *exec.ExitError) int {
 	return exitErr.ExitCode()
 }
 
-func handleRunError(ctx context.Context, err error, conflictExitCode int) {
+func exitCodeFromRunError(err error, conflictExitCode int) int {
 	if errors.Is(err, lease.ErrElectTimedOut) {
-		failWith(ctx, conflictExitCode, err)
+		return conflictExitCode
 	}
 	var exitErr *exec.ExitError
 	if errors.As(err, &exitErr) {
-		failWith(ctx, exitCodeFromExitError(exitErr), err)
+		return exitCodeFromExitError(exitErr)
 	}
-	fail(ctx, err)
+	return exitCodeFailure
 }
 
-func main() {
-	fs, cfg := newFlagSet()
-	err := fs.Parse(os.Args)
+func run(ctx context.Context, osArgs []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	fs, cfg := newFlagSet(stderr)
+	err := fs.Parse(osArgs)
 	if errors.Is(err, pflag.ErrHelp) {
-		return
+		return 0
 	}
-
-	ctx := klog.NewContext(context.Background(), klog.NewKlogr().WithName("klock"))
-
 	if err != nil {
-		fail(ctx, fmt.Errorf("%w: failed to parse flags", err))
+		logError(ctx, fmt.Errorf("%w: failed to parse flags", err))
+		return exitCodeFailure
 	}
 	if *cfg.version {
-		if err := versionpkg.Write(os.Stdout); err != nil {
-			fail(ctx, err)
+		if err := versionpkg.Write(stdout); err != nil {
+			logError(ctx, err)
+			return exitCodeFailure
 		}
-		return
+		return 0
 	}
 
 	args, err := commandArgs(fs)
 	if err != nil {
-		fail(ctx, fmt.Errorf("%w: invalid program and arguments to be executed", err))
+		logError(ctx, fmt.Errorf("%w: invalid program and arguments to be executed", err))
+		return exitCodeFailure
 	}
 
 	locker, err := cfg.buildLocker(fs)
 	if err != nil {
-		fail(ctx, fmt.Errorf("%w: failed to create locker", err))
+		logError(ctx, fmt.Errorf("%w: failed to create locker", err))
+		return exitCodeFailure
 	}
 
-	if err := runProcess(ctx, locker, cfg, args); err != nil {
-		handleRunError(ctx, err, int(*cfg.conflictExitCode))
+	if err := runProcess(ctx, locker, cfg, args, stdin, stdout, stderr); err != nil {
+		logError(ctx, err)
+		return exitCodeFromRunError(err, int(*cfg.conflictExitCode))
+	}
+	return 0
+}
+
+func main() {
+	ctx := klog.NewContext(context.Background(), klog.NewKlogr().WithName("klock"))
+	if code := run(ctx, os.Args, os.Stdin, os.Stdout, os.Stderr); code != 0 {
+		klog.FlushAndExit(klog.ExitFlushTimeout, code)
 	}
 }
 

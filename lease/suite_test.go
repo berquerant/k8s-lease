@@ -20,6 +20,9 @@ import (
 )
 
 func TestLocker(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping kind-backed Ginkgo suite in short mode")
+	}
 	RegisterFailHandler(Fail)
 	SetDefaultEventuallyTimeout(2 * time.Second)
 	SetDefaultEventuallyPollingInterval(100 * time.Millisecond)

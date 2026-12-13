@@ -55,6 +55,7 @@ func (p *Process) Run(ctx context.Context) error {
 	var (
 		logger = p.locker.Logger(ctx)
 		run    = func(ctx context.Context) error {
+			//nolint:gosec // G204: Process intentionally executes the caller-supplied command without shell expansion.
 			cmd := exec.CommandContext(ctx, p.Args[0], p.Args[1:]...)
 			cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 			cmd.Stdin = p.Stdin

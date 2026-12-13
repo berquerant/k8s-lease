@@ -20,6 +20,10 @@ run = "./bin/build.sh -o bin/klock-incluster-test ./cmd/klock"
 description = "Setup kind cluster for integration and E2E tests"
 run = './hack/setup-cluster.sh "$KIND_NODE_IMAGE"'
 
+[tasks.test-short]
+description = "Run cluster-independent unit tests"
+run = "go test -short -race ./cmd/... ./kconfig/... ./lease/... ./logging/... ./process/... ./version/..."
+
 [tasks.test-unit]
 description = "Run unit and lease integration tests (requires kind cluster)"
 depends = ["setup-cluster"]
