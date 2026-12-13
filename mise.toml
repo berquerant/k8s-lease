@@ -6,3 +6,73 @@ kubectl = "1.36.1"
 
 [env]
 KIND_NODE_IMAGE = "kindest/node:v1.36.1"
+
+[tasks.build]
+description = "Build klock binary"
+run = "./bin/build.sh -o bin/klock ./cmd/klock"
+
+[tasks.build-incluster-test]
+description = "Build Linux klock binary for in-cluster E2E tests"
+env = { GOOS = "linux" }
+run = "./bin/build.sh -o bin/klock-incluster-test ./cmd/klock"
+
+[tasks.setup-cluster]
+description = "Setup kind cluster for integration and E2E tests"
+run = './hack/setup-cluster.sh "$KIND_NODE_IMAGE"'
+
+[tasks.test-unit]
+description = "Run unit and lease integration tests (requires kind cluster)"
+depends = ["setup-cluster"]
+run = [
+  "go test $(go list ./... | grep -v -E '/(lease|tests)')",
+  "go test ./lease/ -race -ginkgo.v",
+]
+
+[tasks.test-e2e]
+description = "Run E2E tests (requires kind cluster)"
+depends = ["build", "build-incluster-test", "setup-cluster"]
+run = "go test -race ./tests/..."
+
+[tasks.test]
+description = "Run all unit, integration, and E2E tests"
+run = [
+  { task = "test-unit" },
+  { task = "test-e2e" },
+]
+
+[tasks.notice]
+description = "Regenerate NOTICE third-party license file"
+run = "./hack/license.sh report > NOTICE"
+
+[tasks.check-licenses-diff]
+description = "Check that NOTICE matches regenerated license report"
+depends = ["notice"]
+run = "git diff --exit-code NOTICE"
+
+[tasks.check-licenses]
+description = "Verify third-party license compliance and NOTICE diff"
+depends = ["check-licenses-diff"]
+run = "./hack/license.sh check"
+
+[tasks.vet]
+description = "Run go vet"
+run = "go vet ./..."
+
+[tasks.golangci-lint]
+description = "Verify golangci-lint config and run linters"
+run = [
+  "golangci-lint config verify -v",
+  "golangci-lint run",
+]
+
+[tasks.lint]
+description = "Run all lint checks (licenses, vet, golangci-lint)"
+depends = ["check-licenses", "vet", "golangci-lint"]
+
+[tasks.generate]
+description = "Run go generate"
+run = "go generate ./..."
+
+[tasks.clean-generated]
+description = "Remove generated Go source files"
+run = 'find . -name "*_generated.go" -type f -delete'

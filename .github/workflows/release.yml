@@ -31,9 +31,9 @@ jobs:
         with:
           node_image: '${{ env.KIND_NODE_IMAGE }}'
       - name: Lint
-        run: make lint
+        run: mise run lint
       - name: Test
-        run: make test
+        run: mise run test
 
   release:
     needs: test

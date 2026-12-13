@@ -16,7 +16,7 @@ jobs:
       contents: read # checkout repository for Go lint and govulncheck
     uses: berquerant/reusable-workflows/.github/workflows/go-mise-ci.yml@v0.11.0
     with:
-      lint-command: make lint
+      lint-command: mise run lint
       test-command: "" # unit and e2e tests require a kind cluster below
       timeout-minutes: 10
 
@@ -37,7 +37,7 @@ jobs:
         with:
           node_image: '${{ env.KIND_NODE_IMAGE }}'
       - name: Test
-        run: make test-unit
+        run: mise run test-unit
 
   test-e2e:
     timeout-minutes: 10
@@ -56,7 +56,7 @@ jobs:
         with:
           node_image: '${{ env.KIND_NODE_IMAGE }}'
       - name: Test
-        run: make test-e2e
+        run: mise run test-e2e
 
   actions-lock-verify:
     permissions:
