@@ -6,11 +6,11 @@ workflows:
     '.github/workflows/release.yml':
         - 'actions/checkout@v7.0.1'
         - 'helm/kind-action@v1.15.2'
-        - 'jdx/mise-action@v5.6.0'
+        - 'jdx/mise-action@v5.6.1'
     '.github/workflows/test.yml':
         - 'actions/checkout@v7.0.1'
         - 'helm/kind-action@v1.15.2'
-        - 'jdx/mise-action@v5.6.0'
+        - 'jdx/mise-action@v5.6.1'
 dependencies:
     'actions/checkout@v7.0.1':
         ref: 'v7.0.1'
@@ -22,8 +22,8 @@ dependencies:
         commit: 'sha1-ea822c7bf1874f08e5a491df991c228edffc3376'
         owner_id: 15859888
         repo_id: 224289715
-    'jdx/mise-action@v5.6.0':
-        ref: 'v5.6.0'
-        commit: 'sha1-138657d3802327733c2c415677eb495ff96a46ca'
+    'jdx/mise-action@v5.6.1':
+        ref: 'v5.6.1'
+        commit: 'sha1-ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd'
         owner_id: 216188
         repo_id: 738284564

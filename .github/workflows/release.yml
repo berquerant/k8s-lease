@@ -23,7 +23,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up mise
-        uses: jdx/mise-action@v5.6.0
+        uses: jdx/mise-action@v5.6.1
         with:
           cache: false # disable cache for clean pre-release verification
       - name: Create kind cluster
