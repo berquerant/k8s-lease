@@ -39,7 +39,7 @@ jobs:
     needs: test
     permissions:
       contents: write # create GitHub releases and upload release assets
-    uses: berquerant/reusable-workflows/.github/workflows/goreleaser-mise-release.yml@v0.11.0
+    uses: berquerant/reusable-workflows/.github/workflows/goreleaser-mise-release.yml@v0.11.1
     with:
       version-package: github.com/berquerant/k8s-lease/version
       timeout-minutes: 15
