@@ -14,7 +14,7 @@ jobs:
   lint:
     permissions:
       contents: read # checkout repository for Go lint and govulncheck
-    uses: berquerant/reusable-workflows/.github/workflows/go-mise-ci.yml@v0.11.1
+    uses: berquerant/reusable-workflows/.github/workflows/go-mise-ci.yml@v0.12.0
     with:
       lint-command: mise run lint
       test-command: mise run test-short
@@ -61,4 +61,4 @@ jobs:
   actions-lock-verify:
     permissions:
       contents: read
-    uses: berquerant/reusable-workflows/.github/workflows/actions-lock-verify.yml@v0.11.1
+    uses: berquerant/reusable-workflows/.github/workflows/actions-lock-verify.yml@v0.12.0
