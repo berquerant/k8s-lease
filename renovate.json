@@ -14,16 +14,6 @@
   },
   "packageRules": [
     {
-      "description": "Group go dependencies",
-      "groupName": "go({{updateType}})",
-      "addLabels": [
-        "go"
-      ],
-      "matchDatasources": [
-        "go"
-      ]
-    },
-    {
       "description": "Disable Renovate updates for Kubernetes-aligned Go dependencies (updated manually in sync with test cluster)",
       "matchDatasources": [
         "go"
