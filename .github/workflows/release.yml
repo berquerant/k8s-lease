@@ -12,6 +12,44 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  verify-tag:
+    name: Verify Release Tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify SemVer tag format
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          readonly semver_regex='^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$'
+          if [[ ! "${TAG_NAME}" =~ ${semver_regex} ]]; then
+            echo "Tag '${TAG_NAME}' does not match SemVer format (${semver_regex})." >&2
+            exit 1
+          fi
+
+      - name: Verify tag commit is on main
+        env:
+          TARGET_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if ! git rev-parse --verify refs/remotes/origin/main >/dev/null; then
+            echo "refs/remotes/origin/main not found after checkout." >&2
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "${TARGET_SHA}^{commit}" refs/remotes/origin/main; then
+            echo "Commit '${TARGET_SHA}' is not an ancestor of origin/main." >&2
+            exit 1
+          fi
+
   test:
     timeout-minutes: 30
     permissions:
@@ -36,7 +74,9 @@ jobs:
         run: mise run test
 
   release:
-    needs: test
+    needs:
+      - test
+      - verify-tag
     permissions:
       contents: write # create GitHub releases and upload release assets
     uses: berquerant/reusable-workflows/.github/workflows/goreleaser-mise-release.yml@v0.12.0
