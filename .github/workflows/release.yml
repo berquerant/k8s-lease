@@ -12,6 +12,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  verify-tag:
+    name: Verify Release Tag
+    permissions:
+      contents: read
+    uses: berquerant/reusable-workflows/.github/workflows/verify-release-tag.yml@f338497081de0e43ac3a494946df7668c12d0960 # v0.15.0
+
   test:
     timeout-minutes: 30
     permissions:
@@ -36,7 +42,9 @@ jobs:
         run: mise run test
 
   release:
-    needs: test
+    needs:
+      - test
+      - verify-tag
     permissions:
       contents: write # create GitHub releases and upload release assets
     uses: berquerant/reusable-workflows/.github/workflows/goreleaser-mise-release.yml@v0.12.0
