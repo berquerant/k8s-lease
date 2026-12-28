@@ -1,0 +1,39 @@
+name: Sync NOTICE
+
+permissions: {}
+
+on:
+  schedule:
+    - cron: "20 3 * * 0" # 12:20 JST every Sunday
+  workflow_dispatch:
+    inputs:
+      pr-number:
+        description: Optional PR number to sync
+        type: string
+        default: ""
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    permissions:
+      contents: read # checkout repository; pushes use the GitHub App token
+      pull-requests: read # discover open bot PRs and inspect changed files
+    uses: berquerant/reusable-workflows/.github/workflows/sync-generated-pr.yml@b173690fd11d4aca518041f6298c0f09b877b56a # v0.14.0
+    with:
+      setup: go
+      generate-command: ./hack/license.sh report > NOTICE
+      allowed-source-paths: |
+        go.mod
+        go.sum
+      generated-paths: |
+        NOTICE
+      allowed-actors: |
+        renovate[bot]
+      environment: sync-generated-pr
+      pr-number: ${{ inputs.pr-number }}
+      app-client-id: ${{ vars.SYNC_APP_CLIENT_ID }}
+    secrets:
+      app-private-key: ${{ secrets.SYNC_APP_PRIVATE_KEY }}
