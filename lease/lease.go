@@ -34,8 +34,6 @@ const (
 	cleanupTimeout = 5 * time.Second
 )
 
-//go:generate go tool goconfig -field "Labels labels.Set|CleanupLease bool|LeaderElectTimeout time.Duration|LeaseDuration time.Duration|RenewDeadline time.Duration|RetryPeriod time.Duration" -option -output config_generated.go
-
 // NewLocker creates the new Locker instance.
 //
 //   - namespace: the namespace of a lease
@@ -68,24 +66,8 @@ func NewLocker(
 	if client == nil {
 		return nil, fmt.Errorf("%w: client is nil", ErrInvalidLocker)
 	}
-	config := NewConfigBuilder().
-		Labels(nil).
-		CleanupLease(false).
-		LeaseDuration(DefaultLeaseDuration).
-		RenewDeadline(DefaultRenewDeadline).
-		RetryPeriod(DefaultRetryPeriod).
-		LeaderElectTimeout(0).
-		Build()
-	for _, f := range opt {
-		f(config)
-	}
-	var (
-		leaseDuration      = config.LeaseDuration.Get()
-		renewDeadline      = config.RenewDeadline.Get()
-		retryPeriod        = config.RetryPeriod.Get()
-		leaderElectTimeout = config.LeaderElectTimeout.Get()
-	)
-	if err := validateDurations(leaseDuration, renewDeadline, retryPeriod, leaderElectTimeout); err != nil {
+	cfg := newConfig(opt...)
+	if err := validateDurations(cfg.leaseDuration, cfg.renewDeadline, cfg.retryPeriod, cfg.leaderElectTimeout); err != nil {
 		return nil, err
 	}
 	return &Locker{
@@ -93,12 +75,12 @@ func NewLocker(
 		name:               name,
 		id:                 id,
 		client:             client,
-		labels:             config.Labels.Get(),
-		needCleanup:        config.CleanupLease.Get(),
-		leaseDuration:      leaseDuration,
-		renewDeadline:      renewDeadline,
-		retryPeriod:        retryPeriod,
-		leaderElectTimeout: leaderElectTimeout,
+		labels:             cfg.labels,
+		needCleanup:        cfg.cleanupLease,
+		leaseDuration:      cfg.leaseDuration,
+		renewDeadline:      cfg.renewDeadline,
+		retryPeriod:        cfg.retryPeriod,
+		leaderElectTimeout: cfg.leaderElectTimeout,
 	}, nil
 }
 

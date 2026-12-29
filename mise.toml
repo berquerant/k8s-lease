@@ -73,11 +73,3 @@ run = [
   { task = "vet" },
   { task = "golangci-lint" },
 ]
-
-[tasks.generate]
-description = "Run go generate"
-run = "go generate ./..."
-
-[tasks.clean-generated]
-description = "Remove generated Go source files"
-run = 'find . -name "*_generated.go" -type f -delete'
