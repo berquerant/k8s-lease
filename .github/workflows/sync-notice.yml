@@ -21,7 +21,7 @@ jobs:
     permissions:
       contents: read # checkout repository; pushes use the GitHub App token
       pull-requests: read # discover open bot PRs and inspect changed files
-    uses: berquerant/reusable-workflows/.github/workflows/sync-generated-pr.yml@b173690fd11d4aca518041f6298c0f09b877b56a # v0.14.0
+    uses: berquerant/reusable-workflows/.github/workflows/sync-generated-pr.yml@f338497081de0e43ac3a494946df7668c12d0960 # v0.15.0
     with:
       setup: go
       generate-command: ./hack/license.sh report > NOTICE
