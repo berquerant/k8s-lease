@@ -16,7 +16,7 @@ jobs:
     name: Verify Release Tag
     permissions:
       contents: read
-    uses: berquerant/reusable-workflows/.github/workflows/verify-release-tag.yml@f338497081de0e43ac3a494946df7668c12d0960 # v0.15.0
+    uses: berquerant/reusable-workflows/.github/workflows/verify-release-tag.yml@215b85677a70fbbdd66c9fc3bfaa12b6c0feb878 # v0.17.0
 
   test:
     timeout-minutes: 30
@@ -47,7 +47,7 @@ jobs:
       - verify-tag
     permissions:
       contents: write # create GitHub releases and upload release assets
-    uses: berquerant/reusable-workflows/.github/workflows/goreleaser-mise-release.yml@v0.15.0
+    uses: berquerant/reusable-workflows/.github/workflows/goreleaser-mise-release.yml@v0.17.0
     with:
       version-package: github.com/berquerant/k8s-lease/version
       timeout-minutes: 15
